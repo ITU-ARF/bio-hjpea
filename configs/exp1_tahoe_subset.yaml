@@ -1,0 +1,110 @@
+# Experiment 1: Tahoe-100M Pseudobulk Benchmark
+# Controlled comparison of Bio-HJEPA vs matched Random-HJEPA, Flat-JEPA, ablations, and baselines.
+
+data:
+  mode: tahoe
+  bundle_dir: data/tahoe_pseudobulk_p1_p4
+  pathway_source: reactome          # reactome | go_bp | path/to/local.gmt
+  pathway_cache_dir: data/pathways
+  gmt_path: null                    # Optional override pointing to a local .gmt file
+  # Used by scripts/prepare_tahoe_pseudobulk.py:
+  plates:
+    - plate1
+    - plate2
+    - plate3
+    - plate4
+  min_cells_per_well: 25
+  max_cell_lines: null              # null keeps all cell lines on selected plates
+  max_drugs: null                   # null keeps all drugs on selected plates
+  max_cells: null                   # null streams all matching cells on selected plates
+  data_files: null                  # Optional HF shard glob/list to bound download volume
+
+preprocessing:
+  n_hvgs: 2000
+  restrict_to_pathway_genes: true
+  min_pathway_genes: 8
+  max_pathway_genes: 200
+  max_pathways: 300
+  add_residual_bucket: true
+  fp_bits: 1024
+  fp_radius: 2
+  random_mask_mode: gene_permutation # gene_permutation | size_matched
+  random_mask_seed_offset: 1000
+  control_augmentation: false
+
+splits:
+  regimes:
+    - unseen_drug
+    - unseen_cell_line
+    - unseen_combo
+  val_frac: 0.15
+  test_frac: 0.15
+
+seeds:
+  - 0
+  - 1
+  - 2
+
+models:
+  - no_change
+  - global_mean
+  - cell_mean
+  - ridge
+  - action_mlp
+  - flat_jepa
+  - random_hjepa
+  - bio_hjepa
+  - bio_hjepa_no_cons
+  - bio_hjepa_no_eff
+  - bio_hjepa_no_reg
+  - bio_hjepa_2level
+
+model_hparams:
+  d_g: 16
+  d_p: 64
+  d_c: 128
+  action_dim: 64
+  action_hidden_dim: 128
+  dropout: 0.1
+  use_top_down: true
+  match_capacity: true              # Match FlatJEPA and ActionMLP params to BioHJEPA
+
+loss:
+  w_pred_g: 1.0
+  w_pred_p: 1.0
+  w_pred_c: 1.0
+  delta_pred_weight: 1.0
+  lambda_cons: 0.5
+  lambda_reg: 0.1
+  lambda_eff: 1.0
+  vicreg_var_weight: 1.0
+  vicreg_cov_weight: 0.04
+  effect_pearson_weight: 0.5
+
+training:
+  epochs: 80
+  batch_size: 64
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  warmup_epochs: 5
+  grad_clip: 1.0
+  ema_start: 0.99
+  ema_end: 0.999
+  early_stopping_patience: 15
+  num_workers: 4
+  use_amp: true
+  device: auto                      # auto | cuda | cpu
+  ridge_alphas:
+    - 0.1
+    - 1.0
+    - 10.0
+    - 100.0
+    - 1000.0
+
+evaluation:
+  top_ks:
+    - 20
+    - 50
+    - 100
+  n_bootstrap: 500
+  bootstrap_seed: 42

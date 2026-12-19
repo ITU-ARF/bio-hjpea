@@ -1,0 +1,112 @@
+# Fast end-to-end smoke test configuration using biologically structured synthetic data.
+# Designed to finish in <60 seconds on CPU or GPU to verify the full pipeline remotely.
+
+data:
+  mode: synthetic
+  bundle_dir: data/smoke_synthetic
+  pathway_source: synthetic
+  pathway_cache_dir: data/pathways
+  gmt_path: null
+  synthetic:
+    n_genes: 160
+    n_pathways: 24
+    n_cell_lines: 10
+    n_drugs: 24
+    n_plates: 2
+    n_replicates: 2
+    doses_uM:
+      - 0.05
+      - 0.5
+      - 5.0
+    mean_genes_per_pathway: 16
+    signal_strength: 1.6
+    noise_std: 0.15
+    plate_effect_std: 0.12
+    seed: 123
+
+preprocessing:
+  n_hvgs: 160
+  restrict_to_pathway_genes: false
+  min_pathway_genes: 4
+  max_pathway_genes: 80
+  max_pathways: 32
+  add_residual_bucket: true
+  fp_bits: 256
+  fp_radius: 2
+  random_mask_mode: gene_permutation
+  random_mask_seed_offset: 1000
+  control_augmentation: false
+
+splits:
+  regimes:
+    - unseen_drug
+    - unseen_cell_line
+    - unseen_combo
+  val_frac: 0.2
+  test_frac: 0.2
+
+seeds:
+  - 0
+
+models:
+  - no_change
+  - global_mean
+  - cell_mean
+  - ridge
+  - action_mlp
+  - flat_jepa
+  - random_hjepa
+  - bio_hjepa
+  - bio_hjepa_no_cons
+  - bio_hjepa_no_eff
+  - bio_hjepa_no_reg
+  - bio_hjepa_2level
+
+model_hparams:
+  d_g: 8
+  d_p: 24
+  d_c: 48
+  action_dim: 32
+  action_hidden_dim: 64
+  dropout: 0.1
+  use_top_down: true
+  match_capacity: true
+
+loss:
+  w_pred_g: 1.0
+  w_pred_p: 1.0
+  w_pred_c: 1.0
+  delta_pred_weight: 1.0
+  lambda_cons: 0.5
+  lambda_reg: 0.1
+  lambda_eff: 1.0
+  vicreg_var_weight: 1.0
+  vicreg_cov_weight: 0.04
+  effect_pearson_weight: 0.5
+
+training:
+  epochs: 5
+  batch_size: 32
+  lr: 2.0e-3
+  weight_decay: 1.0e-4
+  warmup_epochs: 1
+  grad_clip: 1.0
+  ema_start: 0.96
+  ema_end: 0.99
+  early_stopping_patience: 5
+  num_workers: 0
+  use_amp: false
+  device: auto
+  ridge_alphas:
+    - 0.1
+    - 1.0
+    - 10.0
+    - 100.0
+
+evaluation:
+  top_ks:
+    - 10
+    - 20
+    - 50
+  n_bootstrap: 100
+  bootstrap_seed: 42
